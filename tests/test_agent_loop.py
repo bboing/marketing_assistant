@@ -105,3 +105,16 @@ def test_system_prompt_states_today_for_relative_periods():
     llm = Capture([{"role": "assistant", "content": "끝"}])
     loop.run("지난달 매출?", FakeToolbox(), llm, today=date(2026, 12, 14))
     assert "오늘은 2026-12-14" in llm.system and "list_tables" in llm.system
+
+
+def test_charts_made_during_the_run_are_returned():
+    tb = FakeToolbox()
+    tb.charts = [{"id": "c1", "type": "bar", "title": "t", "spec": {}}]
+    out = loop.run("q", tb, ScriptedLLM([{"role": "assistant", "content": "끝"}]))
+    assert out["charts"] == tb.charts
+    assert loop.run("q", FakeToolbox(), ScriptedLLM([{"role": "assistant", "content": "끝"}]))["charts"] == []
+
+
+def test_system_prompt_limits_chart_promises():
+    text = loop.system_prompt(web=False)
+    assert "create_chart" in text and "없는 기능을 약속하지 않습니다" in text
