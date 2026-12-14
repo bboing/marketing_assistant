@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+var/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.uv-cache/
+.DS_Store
+# 작업지시·협의안·설계 메모·실자료는 git 밖
+docs/production/
+samples/
+Claude outputs/

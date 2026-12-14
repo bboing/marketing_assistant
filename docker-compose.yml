@@ -1,0 +1,78 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ma
+      POSTGRES_PASSWORD: ma          # 로컬 개발 전용. 배포 환경은 시크릿으로 주입.
+      POSTGRES_DB: ma
+    ports:
+      - "127.0.0.1:5434:5432"        # 호스트 localhost 에서만
+    volumes:
+      - ma_pgdata:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ma -d ma"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # 모델 게이트웨이 — premium(Bedrock) · exaone. 키는 litellm/.env (git 밖).
+  litellm:
+    image: ghcr.io/berriai/litellm:main-v1.77.3-stable
+    env_file:
+      - ./litellm/.env
+    volumes:
+      - ./litellm/config.yaml:/app/config.template.yaml:ro
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        python -c "
+        import os, sys
+        PH = chr(36) + '{'
+        r = os.path.expandvars(open('/app/config.template.yaml').read())
+        body = '\n'.join(l for l in r.splitlines() if not l.lstrip().startswith('#'))
+        if PH in body:
+            sys.exit('config 렌더링 실패 — 미설정 변수: ' + ', '.join(sorted({w.split('}')[0] for w in body.split(PH)[1:]})))
+        open('/tmp/config.yaml', 'w').write(r)
+        " && exec litellm --config /tmp/config.yaml --port 4000
+    ports:
+      - "127.0.0.1:4000:4000"        # 호스트 localhost 에서만
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  # API + 화면(개발 콘솔). 코드를 고치며 개발할 때는 이 서비스를 빼고 띄운 뒤
+  # 호스트에서 `uv run uvicorn app.main:app --port 9100 --reload` 를 쓴다.
+  app:
+    build: .
+    env_file:
+      - ./.env
+    environment:                     # .env 의 localhost 주소를 compose 네트워크 이름으로 덮어쓴다
+      DATABASE_URL: postgresql://ma:ma@postgres:5432/ma
+      LLM_BASE_URL: http://litellm:4000/v1
+      BLOB_DIR: /app/var/blobs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      litellm:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:9100:9100"        # 호스트 localhost 에서만
+    volumes:
+      - ma_blobs:/app/var
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:9100/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  ma_pgdata:
+  ma_blobs:

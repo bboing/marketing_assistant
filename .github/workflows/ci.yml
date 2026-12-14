@@ -1,0 +1,18 @@
+# .gitlab-ci.yml 과 같은 내용으로 유지한다 — 한쪽을 고치면 다른 쪽도 고친다.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+    tags: ["*"]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+      - run: uv sync
+      - run: uv run pytest -q

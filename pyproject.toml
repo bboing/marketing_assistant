@@ -1,0 +1,24 @@
+[project]
+name = "marketing-assistant"
+version = "0.0.1"
+description = "마케터 자료 비서 AI — 업로드 자료 공유 히스토리 검색·계산·자료 생성 (MVP 골격)"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "python-multipart>=0.0.9",
+    "pydantic-settings>=2.3",
+    "psycopg[binary]>=3.2",
+    "httpx>=0.27",
+    "openpyxl>=3.1",
+    "python-docx>=1.1",
+    "python-pptx>=1.0",
+    "duckdb>=1.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>프라엘 마케팅 자료 비서</title>
+<script src="/static/vendor/marked.min.js"></script>
+<script src="/static/vendor/purify.min.js"></script>
+<style>
+  /* 색은 프라엘 화면 디자인 초안에서 실측해 둔 토큰(beauty_retail web/globals.css)을 그대로 쓴다 */
+  :root {
+    --ink: #2b1a2b;        /* 진한 플럼 — 글자·주요 버튼 */
+    --violet: #6d28d9;     /* 강조·포커스 */
+    --plum: #861990;       /* 수치 강조 */
+    --mist: #ececf0;       /* 연보라 회색 면 */
+    --paper: #f7f7f9;
+    --white: #ffffff;
+    --line: #dddbe3;
+    --muted: #766d79;
+    --danger: #d82424;
+    --rail: 292px;
+    --col: 760px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 15px/1.65 "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+               "Noto Sans KR", "Malgun Gothic", sans-serif;
+         color: var(--ink); background: var(--paper); display: flex; -webkit-font-smoothing: antialiased; }
+  button, select, textarea, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; border-radius: 6px; }
+  [hidden] { display: none !important; }
+
+  /* ── 왼쪽 레일 ── */
+  .rail { width: var(--rail); flex: none; background: var(--white); border-right: 1px solid var(--line);
+          display: flex; flex-direction: column; height: 100vh; }
+  .brand { padding: 22px 20px 14px; }
+  .brand b { display: block; font-size: 19px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+  .brand span { font-size: 13px; color: var(--muted); }
+  .new { margin: 4px 14px 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--white);
+         text-align: left; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .new:hover { border-color: var(--ink); }
+  .lib { flex: 1; overflow-y: auto; padding: 6px 8px 12px; }
+  .lib h2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 12px 12px 6px; }
+  .lib ul { list-style: none; margin: 0; padding: 0; }
+  .lib li { border-radius: 10px; padding: 8px 12px; }
+  .lib li:hover { background: var(--paper); }
+  .fname { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0; font-size: 14px;
+           overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fname:hover { color: var(--violet); }
+  .fmeta { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tag { padding: 0 7px; border-radius: 20px; background: var(--mist); color: var(--ink); line-height: 18px; }
+  .tag.team { background: var(--ink); color: var(--white); }
+  .tag.level { background: none; border: 1px solid var(--plum); color: var(--plum); line-height: 16px; }
+  .textbtn { background: none; border: 0; padding: 0; color: var(--violet); font-size: 12px; text-decoration: underline;
+             text-underline-offset: 2px; }
+  .none { color: var(--muted); font-size: 13px; padding: 8px 12px; }
+  .acct { border-top: 1px solid var(--line); padding: 12px 14px 16px; display: grid; grid-template-columns: 36px 1fr;
+          gap: 2px 10px; align-items: center; }
+  .avatar { grid-row: span 2; width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: var(--white);
+            display: grid; place-items: center; font-weight: 700; }
+  .acct strong { font-size: 14px; line-height: 1.3; }
+  .acct small { font-size: 12px; color: var(--muted); line-height: 1.3; }
+  .acct label { grid-column: 1 / -1; font-size: 11px; color: var(--muted); margin-top: 8px; }
+  .acct select { grid-column: 1 / -1; padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--white);
+                 font-size: 13px; }
+
+  /* ── 본문 ── */
+  main { flex: 1; min-width: 0; height: 100vh; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+  /* 처음 화면에만 두는 진주빛 구 — 프라엘 화면의 배경 모티프 */
+  main.home::before, main.home::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f1f0f4 45%, #e2e0e8 100%); }
+  main.home::before { width: 420px; height: 420px; right: -110px; top: -150px; }
+  main.home::after { width: 240px; height: 240px; left: -90px; bottom: 60px; opacity: .8; }
+  .menu { display: none; position: absolute; top: 12px; left: 12px; z-index: 3; width: 38px; height: 38px; border-radius: 10px;
+          border: 1px solid var(--line); background: var(--white); }
+  #thread { flex: 1; overflow-y: auto; padding: 36px 24px 12px; display: flex; flex-direction: column; gap: 22px;
+            position: relative; z-index: 1; }
+  #thread > * { flex-shrink: 0; width: 100%; max-width: var(--col); margin-inline: auto; }
+  main.home #thread { justify-content: flex-end; padding-bottom: 18px; flex: 0 1 42%; }
+  .hello h1 { font-size: clamp(26px, 3.4vw, 38px); font-weight: 800; letter-spacing: -.03em; line-height: 1.25; margin: 0 0 10px; }
+  .hello p { margin: 0; color: var(--muted); font-size: 16px; }
+
+  #thread > .q { align-self: flex-end; width: fit-content; max-width: min(78%, 560px); background: var(--mist);
+                 margin-right: max(0px, calc((100% - var(--col)) / 2)); margin-left: auto;
+                 padding: 10px 16px; border-radius: 18px 18px 4px 18px; white-space: pre-wrap; }
+  .a { display: grid; grid-template-columns: 26px 1fr; gap: 0 12px; }
+  .mark { width: 26px; height: 26px; border-radius: 50%; background: var(--ink); margin-top: 2px; position: relative; }
+  .mark::after { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--white); }
+  .body { min-width: 0; overflow-x: auto; }
+  .body p { margin: 0 0 10px; } .body p:last-child { margin-bottom: 0; }
+  .body strong { font-weight: 700; }
+  .body ul, .body ol { margin: 0 0 10px; padding-left: 20px; }
+  .body code { background: var(--mist); padding: 1px 6px; border-radius: 5px; font-size: 13px; }
+  .body table { border-collapse: collapse; margin: 12px 0 14px; font-size: 14px; min-width: 60%; }
+  .body th { text-align: left; font-weight: 600; color: var(--muted); font-size: 13px; padding: 6px 14px 6px 0;
+             border-bottom: 1.5px solid var(--ink); white-space: nowrap; }
+  .body td { padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); }
+  .body td:not(:first-child), .body th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+  .body tr:last-child td { border-bottom: 0; }
+  .err .body { color: var(--danger); }
+  .after { grid-column: 2; margin-top: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+  .made { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--white);
+          border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .made b { font-weight: 600; font-size: 14px; }
+  .made small { display: block; color: var(--muted); font-size: 12px; }
+  .solid { background: var(--ink); color: var(--white); border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 600;
+           font-size: 13px; flex: none; }
+  .solid:hover { background: #432a43; }
+  .refs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); }
+  .ref { background: var(--white); border: 1px solid var(--line); border-radius: 8px; padding: 2px 9px; color: var(--ink); }
+  .ref i { font-style: normal; color: var(--muted); }
+  details.how { color: var(--muted); }
+  details.how summary { cursor: pointer; width: fit-content; }
+  details.how ol { margin: 8px 0 0; padding-left: 18px; color: var(--ink); }
+  details.how p.usage { margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+  details.how pre { margin: 4px 0 8px; background: var(--white); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+                    font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+  .think { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+  .dots { display: inline-flex; gap: 4px; }
+  .dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--plum); opacity: .35; }
+  @media (prefers-reduced-motion: no-preference) {
+    .dots span { animation: pulse 1.2s ease-in-out infinite; }
+    .dots span:nth-child(2) { animation-delay: .15s; } .dots span:nth-child(3) { animation-delay: .3s; }
+    @keyframes pulse { 0%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+  }
+
+  /* ── 입력창 ── */
+  .dock { padding: 10px 24px 22px; position: relative; z-index: 2; }
+  .dock > * { max-width: var(--col); margin-inline: auto; }
+  #uploadLog { font-size: 13px; color: var(--muted); white-space: pre-wrap; margin-bottom: 8px; }
+  #uploadLog:empty { display: none; }
+  .composer { background: var(--white); border: 1px solid var(--line); border-radius: 22px; padding: 12px 12px 10px 16px;
+              box-shadow: 0 1px 2px rgba(43, 26, 43, .04), 0 10px 30px rgba(43, 26, 43, .06); position: relative; }
+  .composer:focus-within { border-color: var(--ink); }
+  textarea { display: block; width: 100%; border: 0; outline: 0; resize: none; background: none; min-height: 28px; max-height: 180px;
+             padding: 4px 0; overflow-y: auto; }
+  textarea::placeholder { color: #a39ba6; }
+  .tools { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .icon { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--white); display: grid;
+          place-items: center; flex: none; }
+  .icon:hover { border-color: var(--ink); }
+  .scope { border: 0; background: none; font-size: 13px; color: var(--muted); padding: 4px 2px; }
+  .scope:hover { color: var(--ink); }
+  .toggle { border: 1px solid var(--line); background: var(--white); border-radius: 20px; padding: 5px 12px; font-size: 13px;
+            display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+  .toggle[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--white); }
+  .weblist { display: flex; flex-direction: column; gap: 4px; }
+  .weblist a { color: var(--violet); text-underline-offset: 2px; overflow-wrap: anywhere; }
+  .sent { color: var(--muted); }
+  .send { margin-left: auto; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--ink); color: var(--white);
+          display: grid; place-items: center; flex: none; }
+  .send:disabled { background: var(--line); cursor: default; }
+  .pop { position: absolute; left: 8px; bottom: calc(100% + 8px); width: 300px; background: var(--white); border: 1px solid var(--line);
+         border-radius: 16px; padding: 14px; box-shadow: 0 12px 36px rgba(43, 26, 43, .14); display: flex; flex-direction: column; gap: 12px; }
+  .pop h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 6px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--mist); border-radius: 10px; padding: 3px; }
+  .seg label { text-align: center; padding: 6px 0; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked) { background: var(--white); font-weight: 600; box-shadow: 0 1px 2px rgba(43, 26, 43, .12); }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--violet); outline-offset: 1px; }
+  .pop select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); }
+  .pop .hint { font-size: 12px; color: var(--muted); margin: 0; }
+  .pop .solid { padding: 10px; font-size: 14px; }
+  .sugg { list-style: none; padding: 0; margin: 18px auto 0; }
+  .sugg li + li { border-top: 1px solid var(--line); }
+  .sugg button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 11px 4px; color: var(--muted); }
+  .sugg button:hover { color: var(--ink); }
+  main:not(.home) .sugg { display: none; }
+  main.home .dock { flex: 1; }
+  .note { text-align: center; font-size: 12px; color: #a39ba6; margin-top: 10px; }
+  main.home .note { text-align: left; margin-top: 18px; }
+
+  .drag { position: fixed; inset: 12px; z-index: 20; border: 2px dashed var(--violet); border-radius: 24px;
+          background: rgba(247, 247, 249, .92); display: grid; place-items: center; text-align: center; font-size: 18px; font-weight: 700; }
+  .drag small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); margin-top: 6px; }
+
+  @media (max-width: 820px) {
+    .rail { position: fixed; z-index: 10; left: 0; top: 0; transform: translateX(-100%); transition: transform .2s; box-shadow: 0 0 40px rgba(43, 26, 43, .2); }
+    body.open .rail { transform: none; }
+    .menu { display: grid; place-items: center; }
+    #thread { padding-top: 64px; }
+  }
+</style>
+</head>
+<body>
+<aside class="rail" id="rail" aria-label="자료와 계정">
+  <div class="brand"><b>프라엘</b><span>마케팅 자료 비서</span></div>
+  <button class="new" id="newChat" type="button">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    새 대화
+  </button>
+  <div class="lib">
+    <h2>내가 볼 수 있는 자료 <span id="fileCount"></span></h2>
+    <ul id="files"></ul>
+  </div>
+  <div class="acct">
+    <div class="avatar" id="avatar" aria-hidden="true"></div>
+    <strong id="who"></strong>
+    <small id="scope"></small>
+    <label for="user">개발용 계정 전환</label>
+    <select id="user">
+      <option value="user_a">user_a (프라엘, 사원)</option>
+      <option value="user_b">user_b (프라엘, 팀장)</option>
+      <option value="user_c">user_c (타브랜드, 사원)</option>
+    </select>
+  </div>
+</aside>
+
+<main class="home" id="main">
+  <button class="menu" id="menu" type="button" aria-label="자료 목록 열기">
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+
+  <div id="thread" aria-live="polite">
+    <div class="hello" id="hello">
+      <h1>어떤 자료가 필요하세요?</h1>
+      <p>팀이 올린 자료에서 찾아 답하고, 계산하고, 보고 자료로 만들어 드립니다.</p>
+    </div>
+  </div>
+
+  <div class="dock">
+    <div id="uploadLog" aria-live="polite"></div>
+    <form class="composer" id="form">
+      <div class="pop" id="pop" hidden>
+        <div>
+          <h3>누가 볼 수 있나요</h3>
+          <div class="seg" role="radiogroup" aria-label="공개 범위">
+            <label><input type="radio" name="vis" value="private" checked>나만 보기</label>
+            <label><input type="radio" name="vis" value="team">팀 공유</label>
+          </div>
+        </div>
+        <div>
+          <h3><label for="level">열람 제한</label></h3>
+          <select id="level"></select>
+        </div>
+        <button class="solid" type="button" id="pick">파일 선택</button>
+        <p class="hint">엑셀, PPT, 워드 파일을 올릴 수 있습니다. 창에 끌어다 놓아도 됩니다.</p>
+      </div>
+      <textarea id="q" rows="1" placeholder="자료에 대해 물어보세요" aria-label="질문"></textarea>
+      <div class="tools">
+        <button class="icon" type="button" id="attach" aria-label="자료 올리기" aria-expanded="false" aria-controls="pop">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 7.5 8 12.5a3 3 0 0 1-4.2-4.2l5.5-5.5a2 2 0 0 1 2.8 2.8L6.7 11a1 1 0 0 1-1.4-1.4L10 4.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="toggle" type="button" id="web" aria-pressed="false" hidden title="켜면 이 질문의 검색어가 외부 검색 서비스로 전송됩니다">
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.8 8h12.4M8 1.8c2 2.2 2 10.2 0 12.4M8 1.8c-2 2.2-2 10.2 0 12.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+          웹 검색
+        </button>
+        <button class="scope" type="button" id="scopeBtn"></button>
+        <button class="send" id="send" aria-label="보내기">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </form>
+    <ul class="sugg" id="sugg">
+      <li><button type="button">11월 올리브영 강남 매출이 10월보다 몇 퍼센트 늘었어?</button></li>
+      <li><button type="button">홍대점 갈바닉 부스터가 부진했던 이유가 뭐야?</button></li>
+      <li><button type="button">11월 매장별 매출 증감으로 월간 보고 3장 만들어줘</button></li>
+      <li><button type="button">12월에 하기로 한 일과 담당자를 정리해줘</button></li>
+    </ul>
+    <p class="note">답변은 올라온 자료만 근거로 합니다. 수치는 원본 표에서 계산합니다.</p>
+  </div>
+  <input type="file" id="file" multiple accept=".xlsx,.pptx,.docx" hidden>
+</main>
+
+<div class="drag" id="drag" hidden><div>여기에 놓으면 올라갑니다<small id="dragHint"></small></div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
+                                 if (text !== undefined) e.textContent = text; return e; };
+const TOOL = { web_search: "웹 검색", search_documents: "문서 검색", list_tables: "표 목록 확인", run_sql: "표 계산", create_pptx: "PPT 만들기" };
+let workspaces = [];
+let me = { level: 0, levels: [] };
+const user = () => $("user").value;
+const levelName = (n) => { const l = me.levels.find((x) => x.level === n); return l ? `${l.titles} 이상` : `등급 ${n} 이상`; };
+const vis = () => document.querySelector('input[name="vis"]:checked').value;
+const visName = () => (vis() === "team" ? "팀 공유" : "나만 보기");
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "X-User-Id": user(), ...(opts.headers || {}) } });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail || detail; } catch (_) {}
+    throw new Error(`${res.status} ${detail}`);
+  }
+  return res;
+}
+
+function renderMarkdown(text) {
+  const box = el("div", "body");
+  if (window.marked && window.DOMPurify) {
+    // 자료 속 문장이 답변에 섞일 수 있으므로 외부로 요청을 보내는 태그(이미지 등)는 그리지 않는다
+    box.innerHTML = DOMPurify.sanitize(marked.parse(text, { gfm: true, breaks: true }),
+      { FORBID_TAGS: ["img", "picture", "video", "audio", "iframe", "form", "input", "style", "svg"] });
+  } else { box.textContent = text; box.style.whiteSpace = "pre-wrap"; }   // 라이브러리를 못 불러오면 원문 그대로
+  return box;
+}
+
+function syncScopeLabel() {
+  const lv = Number($("level").value || 0);
+  const text = "올릴 때: " + visName() + (lv > 0 ? ", " + levelName(lv) : "");
+  $("scopeBtn").textContent = text; $("dragHint").textContent = text.replace("올릴 때: ", "");
+}
+
+async function refresh() {
+  try {
+    [workspaces, me] = await Promise.all([api("/workspaces").then((r) => r.json()), api("/me").then((r) => r.json())]);
+    $("web").hidden = !me.web_search;
+    $("avatar").textContent = me.id.slice(-1).toUpperCase();
+    $("who").textContent = me.id + (me.title ? ` ${me.title}` : "");
+    $("scope").textContent = workspaces.length ? workspaces.map((w) => `${w.team}, ${w.brand}`).join(" / ") : "소속 없음";
+    const sel = $("level"); const keep = sel.value; sel.replaceChildren();
+    for (const l of me.levels.length ? me.levels : [{ level: 0 }]) {
+      const o = el("option", null, l.level === 0 ? "제한 없음" : levelName(l.level)); o.value = l.level; sel.append(o);
+    }
+    if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
+    syncScopeLabel();
+
+    const files = await (await api("/files")).json();
+    const ul = $("files"); ul.replaceChildren();
+    $("fileCount").textContent = files.length;
+    for (const f of files) {
+      const li = el("li");
+      const name = el("button", "fname", f.filename); name.title = f.filename + " 내려받기";
+      name.onclick = () => download(f.id, f.filename);
+      const meta = el("div", "fmeta");
+      meta.append(el("span", f.private ? "tag" : "tag team", f.kind === "generated" ? "생성" : f.private ? "나만" : "팀"));
+      if (f.min_level > 0) meta.append(el("span", "tag level", levelName(f.min_level)));
+      if (f.period || f.channel) meta.append(el("span", null, [f.period, f.channel].filter(Boolean).join(" ")));
+      if (f.kind === "upload" && !f.private) meta.append(el("span", null, f.uploader));
+      if (f.kind === "upload" && f.private) {
+        const b = el("button", "textbtn", "팀에 공유"); b.onclick = () => shareFile(f.id, f.filename); meta.append(b);
+      }
+      li.append(name, meta); ul.append(li);
+    }
+    if (!files.length) ul.append(el("li", "none", "아직 자료가 없습니다. 입력창의 클립 버튼으로 올려 보세요."));
+  } catch (e) { $("scope").textContent = "불러오지 못했습니다 (" + e.message + ")"; }
+}
+
+async function shareFile(id, filename) {
+  if (!confirm(`'${filename}' 을(를) 팀에 공유할까요?\n같은 팀·브랜드 사람들이 검색할 수 있게 됩니다.`)) return;
+  try { await api(`/files/${id}/share`, { method: "POST" }); refresh(); }
+  catch (e) { $("uploadLog").textContent = "공유하지 못했습니다: " + e.message; }
+}
+
+async function download(id, filename) {
+  try {
+    const blob = await (await api(`/files/${id}/download`)).blob();
+    const a = el("a"); a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch (e) { $("uploadLog").textContent = "내려받지 못했습니다: " + e.message; }
+}
+
+async function upload(fileList) {
+  togglePop(false);
+  if (!fileList.length) return;
+  if (!workspaces.length) { $("uploadLog").textContent = "소속된 팀이 없어 올릴 수 없습니다."; return; }
+  const log = [];
+  for (const f of fileList) {
+    log.push(`${f.name} 올리는 중`); $("uploadLog").textContent = log.join("\n");
+    const fd = new FormData(); fd.append("workspace_id", workspaces[0].id); fd.append("visibility", vis());
+    fd.append("min_level", $("level").value || 0); fd.append("file", f);
+    const t0 = performance.now();
+    try {
+      const r = await (await api("/files", { method: "POST", body: fd })).json();
+      const sec = ((performance.now() - t0) / 1000).toFixed(1);
+      log[log.length - 1] = r.duplicate ? `${f.name}: 이미 올라온 파일입니다`
+        : `${f.name}: 올렸습니다 (${[r.visibility === "team" ? "팀 공유" : "나만 보기", `표 ${r.tables}개`,
+            r.period ? `기준 ${r.period}` : "기준 기간 미확인", r.channel, `${sec}초`].filter(Boolean).join(", ")})`;
+    } catch (e) { log[log.length - 1] = `${f.name}: 올리지 못했습니다 (${e.message})`; }
+    $("uploadLog").textContent = log.join("\n");
+  }
+  refresh();
+  clearTimeout(upload.timer); upload.timer = setTimeout(() => { $("uploadLog").textContent = ""; }, 12000);
+}
+
+function push(node) { $("hello")?.remove(); $("main").classList.remove("home"); $("thread").append(node);
+                      node.scrollIntoView({ block: "end" }); }
+
+function answerNode(r, sec) {
+  const box = el("div", "a"); box.append(el("div", "mark"), renderMarkdown(r.answer));
+  const after = el("div", "after");
+  for (const a of r.artifacts || []) {
+    const row = el("div", "made"); const t = el("div"); t.append(el("b", null, a.filename), el("small", null, "만든 사람에게만 보입니다"));
+    const b = el("button", "solid", "내려받기"); b.type = "button"; b.onclick = () => download(a.file_id, a.filename);
+    row.append(t, b); after.append(row);
+  }
+  if ((r.sources || []).length) {
+    const s = el("div", "refs"); s.append(el("span", null, "참고한 자료"));
+    for (const x of r.sources) { const c = el("span", "ref", x.filename + " "); c.append(el("i", null, x.locator)); s.append(c); }
+    after.append(s);
+  }
+  if (r.web && r.web.queries.length) {
+    const w = el("div", "weblist"); w.append(el("span", "sent", "웹으로 보낸 검색어: " + r.web.queries.map((q) => `"${q}"`).join(", ")));
+    for (const x of r.web.sources) {
+      if (!/^https?:\/\//i.test(x.url)) continue;
+      const a = el("a", null, x.title || x.url); a.href = x.url; a.target = "_blank"; a.rel = "noopener noreferrer"; w.append(a);
+    }
+    after.append(w);
+  }
+  const d = el("details", "how");
+  const u = r.usage || {};
+  d.append(el("summary", null, `${sec}초 걸렸고 도구를 ${r.steps.length}번 썼습니다`));
+  if (u.llm_calls) d.append(el("p", "usage", `모델 호출 ${u.llm_calls}회, 입력 ${(u.prompt_tokens || 0).toLocaleString()} / 출력 ${(u.completion_tokens || 0).toLocaleString()} 토큰` + (u.model ? `, ${u.model}` : "")));
+  const ol = el("ol");
+  for (const s of r.steps) {
+    const li = el("li", null, (TOOL[s.tool] || s.tool) + (s.ok ? "" : " (실패: " + (s.error || "") + ")"));
+    const detail = s.args && (s.args.sql || s.args.query || [s.args.period, s.args.keyword].filter(Boolean).join(" "));
+    if (detail) li.append(el("pre", null, detail));
+    ol.append(li);
+  }
+  if (r.steps.length) d.append(ol);
+  after.append(d); box.append(after);
+  return box;
+}
+
+async function ask(question) {
+  question = question.trim();
+  if (!question || $("send").disabled) return;
+  push(el("div", "q", question));
+  const wait = el("div", "think"); const dots = el("span", "dots"); dots.append(el("span"), el("span"), el("span"));
+  const label = el("span", null, "자료를 찾고 있습니다"); wait.append(dots, label); push(wait);
+  $("send").disabled = true; $("q").value = ""; autosize();
+  const t0 = performance.now();
+  const tick = setInterval(() => { label.textContent = `자료를 찾고 있습니다 (${Math.round((performance.now() - t0) / 1000)}초)`; }, 1000);
+  try {
+    const r = await (await api("/ask", { method: "POST", headers: { "Content-Type": "application/json" },
+                                         body: JSON.stringify({ question, web: $("web").getAttribute("aria-pressed") === "true" }) })).json();
+    const node = answerNode(r, ((performance.now() - t0) / 1000).toFixed(1));
+    wait.replaceWith(node); node.scrollIntoView({ block: "end" });
+    if ((r.artifacts || []).length) refresh();
+  } catch (e) {
+    const box = el("div", "a err"); const b = el("div", "body", "답하지 못했습니다. " + e.message); box.append(el("div", "mark"), b);
+    wait.replaceWith(box);
+  } finally { clearInterval(tick); $("send").disabled = false; $("q").focus(); }
+}
+
+function autosize() { const t = $("q"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 180) + "px"; }
+function togglePop(open) { const p = $("pop"); const next = open ?? p.hidden; p.hidden = !next; $("attach").setAttribute("aria-expanded", String(next)); }
+
+$("form").addEventListener("submit", (e) => { e.preventDefault(); ask($("q").value); });
+$("q").addEventListener("input", autosize);
+$("q").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask($("q").value); }
+});
+document.querySelectorAll("#sugg button").forEach((b) => b.addEventListener("click", () => ask(b.textContent)));
+$("web").addEventListener("click", (e) => { const b = e.currentTarget; b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); });
+$("attach").addEventListener("click", () => togglePop());
+$("scopeBtn").addEventListener("click", () => togglePop());
+$("pick").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", (e) => { upload([...e.target.files]); e.target.value = ""; });
+document.querySelectorAll('input[name="vis"]').forEach((r) => r.addEventListener("change", syncScopeLabel));
+$("level").addEventListener("change", syncScopeLabel);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { togglePop(false); document.body.classList.remove("open"); } });
+document.addEventListener("click", (e) => {
+  if (!$("pop").hidden && !e.target.closest("#pop, #attach, #scopeBtn")) togglePop(false);
+  if (document.body.classList.contains("open") && !e.target.closest("#rail, #menu")) document.body.classList.remove("open");
+});
+$("menu").addEventListener("click", () => document.body.classList.toggle("open"));
+$("newChat").addEventListener("click", () => location.reload());
+$("user").addEventListener("change", () => { $("uploadLog").textContent = ""; refresh(); });
+
+let dragDepth = 0;
+const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+window.addEventListener("dragenter", (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $("drag").hidden = false; });
+window.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener("dragleave", (e) => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; $("drag").hidden = true; } });
+window.addEventListener("drop", (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; $("drag").hidden = true;
+                                         upload([...e.dataTransfer.files]); });
+refresh();
+</script>
+</body>
+</html>
