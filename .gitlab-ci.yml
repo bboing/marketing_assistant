@@ -23,3 +23,21 @@ tests:
   script:
     - uv sync
     - uv run pytest -q
+
+# 배포 이미지가 실제로 만들어지고 뜨는지 확인한다(코드만 통과하고 이미지는 깨진 상태를 막는다).
+#   - 빌드: 의존성 설치·파일 복사
+#   - 불러오기: 실행 사용자가 소스를 읽을 수 있는지(과거 PermissionError), 의존성 누락
+#   - 스키마 변경 파일이 이미지에 들어 있는지, 루트가 아닌 사용자(10001)로 도는지
+docker-build:
+  stage: test
+  image: docker:27
+  services:
+    - docker:27-dind
+  interruptible: true
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  script:
+    - docker build -t marketing-assistant:ci .
+    - docker run --rm marketing-assistant:ci python -c "import app.main"
+    - docker run --rm marketing-assistant:ci python -c "from app import migrate; assert migrate.pending_files(), 'db/migrations 없음'"
+    - test "$(docker run --rm marketing-assistant:ci id -u)" = "10001"

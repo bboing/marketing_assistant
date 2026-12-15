@@ -16,3 +16,13 @@ jobs:
           python-version: "3.11"
       - run: uv sync
       - run: uv run pytest -q
+
+  # 배포 이미지가 실제로 만들어지고 뜨는지 확인한다(.gitlab-ci.yml 의 docker-build 와 같은 검사).
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t marketing-assistant:ci .
+      - run: docker run --rm marketing-assistant:ci python -c "import app.main"
+      - run: docker run --rm marketing-assistant:ci python -c "from app import migrate; assert migrate.pending_files(), 'db/migrations 없음'"
+      - run: test "$(docker run --rm marketing-assistant:ci id -u)" = "10001"
