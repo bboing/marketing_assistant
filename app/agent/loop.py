@@ -22,6 +22,12 @@ PERIOD = """
    period 가 비어 있는 자료는 파일명과 내용으로 기간을 확인합니다. 어느 기간 자료로 답했는지 답변에 밝힙니다.
    요청한 기간의 자료가 없으면 다른 기간 자료로 대신 답하지 않고, 없다고 말한 뒤 있는 기간을 알려 줍니다."""
 
+CHARTS = """
+9. 시각화·차트·그래프 요청에는 create_chart 를 씁니다. 만들 수 있는 것은 막대·선·원 차트 세 가지와 표뿐입니다.
+   지도·히트맵·대시보드처럼 그 밖의 형식은 만들 수 없다고 말하고, 가능한 형식으로 대신할지 묻습니다. 없는 기능을 약속하지 않습니다.
+   차트는 화면에 자동으로 표시되므로 답변에는 차트에서 읽히는 요점과 근거만 적습니다(값을 표로 다시 나열하지 않습니다).
+   PPT 에 차트를 넣으려면 create_chart 로 먼저 만들고, 돌려받은 번호(c1…)를 create_pptx 슬라이드의 chart 에 적습니다."""
+
 WEB_OFF = """
 7. 지금은 웹 검색이 꺼져 있습니다. 올라온 자료와 무관한 일반 지식·시사 질문(인물, 다른 회사, 최신 소식 등)에는 도구를 쓰지 않고, 자료 범위 밖이라 답할 수 없으며 입력창에서 웹 검색을 켜면 찾아볼 수 있다고 한두 문장으로 안내합니다."""
 
@@ -44,7 +50,7 @@ AGENT_MAX_TOKENS = 8000
 
 def system_prompt(web: bool, today: date | None = None) -> str:
     today = today or datetime.now(KST).date()
-    return SYSTEM + (WEB_ON if web else WEB_OFF) + PERIOD.format(today=today.isoformat())
+    return SYSTEM + (WEB_ON if web else WEB_OFF) + PERIOD.format(today=today.isoformat()) + CHARTS
 
 
 def run(question: str, toolbox, llm, max_steps: int = 8, web: bool = False,
@@ -86,6 +92,7 @@ def run(question: str, toolbox, llm, max_steps: int = 8, web: bool = False,
                              "content": json.dumps(result, ensure_ascii=False, default=str)})
     usage["duration_ms"] = int((time.monotonic() - started) * 1000)
     return {"answer": answer or GIVE_UP, "sources": toolbox.sources,
-            "artifacts": toolbox.artifacts, "steps": steps, "usage": usage,
+            "artifacts": toolbox.artifacts, "charts": list(getattr(toolbox, "charts", [])),
+            "steps": steps, "usage": usage,
             "web": {"queries": list(getattr(toolbox, "web_queries", [])),
                     "sources": list(getattr(toolbox, "web_sources", []))}}

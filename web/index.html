@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>프라엘 마케팅 자료 비서</title>
+<link rel="icon" href="data:,">
 <script src="/static/vendor/marked.min.js"></script>
 <script src="/static/vendor/purify.min.js"></script>
 <style>
@@ -110,6 +111,11 @@
   .refs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); }
   .ref { background: var(--white); border: 1px solid var(--line); border-radius: 8px; padding: 2px 9px; color: var(--ink); }
   .ref i { font-style: normal; color: var(--muted); }
+  .chart { background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 16px 16px 8px; margin: 2px 0 12px; }
+  .chart.vega-embed { display: block; width: 100%; }
+  .chart.vega-embed.has-actions { padding-right: 16px; }
+  .chart.vega-embed summary { top: 10px; right: 10px; }
+  .chart.failed { color: var(--muted); font-size: 13px; padding: 14px 16px; }
   details.how { color: var(--muted); }
   details.how summary { cursor: pointer; width: fit-content; }
   details.how ol { margin: 8px 0 0; padding-left: 18px; color: var(--ink); }
@@ -269,7 +275,7 @@
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
                                  if (text !== undefined) e.textContent = text; return e; };
-const TOOL = { web_search: "웹 검색", search_documents: "문서 검색", list_tables: "표 목록 확인", run_sql: "표 계산", create_pptx: "PPT 만들기" };
+const TOOL = { web_search: "웹 검색", search_documents: "문서 검색", list_tables: "표 목록 확인", run_sql: "표 계산", create_chart: "차트 만들기", create_pptx: "PPT 만들기" };
 let workspaces = [];
 let me = { level: 0, levels: [] };
 const user = () => $("user").value;
@@ -378,9 +384,37 @@ async function upload(fileList) {
 function push(node) { $("hello")?.remove(); $("main").classList.remove("home"); $("thread").append(node);
                       node.scrollIntoView({ block: "end" }); }
 
+// 차트 라이브러리(약 850KB)는 차트가 처음 나올 때 한 번만 불러온다. 저장소에 함께 둔 파일이라 외부 연결이 없다.
+let vegaReady;
+function loadVega() {
+  vegaReady ??= ["vega", "vega-lite", "vega-embed"].reduce((p, n) => p.then(() => new Promise((ok, no) => {
+    const s = document.createElement("script"); s.src = `/static/vendor/${n}.min.js`;
+    s.onload = ok; s.onerror = () => no(new Error(n + " 불러오기 실패")); document.head.append(s);
+  })), Promise.resolve());
+  return vegaReady;
+}
+async function drawChart(box, c) {
+  try {
+    await loadVega();
+    // 명세는 서버가 만든 것이고 데이터가 안에 들어 있다. 그래도 외부에서 무엇이든 불러오는 길은 막아 둔다.
+    const loader = vega.loader(); const blocked = () => Promise.reject(new Error("외부 자료는 불러오지 않습니다"));
+    loader.load = blocked; loader.http = blocked; loader.file = blocked; loader.sanitize = blocked;
+    // 가로축 이름이 칸보다 길면 기울인다(좁은 화면에서 겹치지 않게)
+    const axis = c.spec.encoding?.x?.axis;
+    if (axis) {
+      const cats = [...new Set(c.spec.data.values.map((v) => String(v.x)))];
+      axis.labelAngle = (box.clientWidth - 80) / cats.length < Math.max(...cats.map((s) => s.length)) * 13 ? -35 : 0;
+    }
+    await vegaEmbed(box, c.spec, { renderer: "svg", loader, downloadFileName: (c.title || "chart").slice(0, 60),
+      actions: { export: true, source: false, compiled: false, editor: false },   // editor 는 자료를 외부 사이트로 보낸다 — 끈다
+      i18n: { SVG_ACTION: "SVG로 저장", PNG_ACTION: "PNG로 저장", CLICK_TO_VIEW_ACTIONS: "차트 저장 메뉴" } });
+  } catch (e) { box.classList.add("failed"); box.textContent = "차트를 그리지 못했습니다. " + e.message; }
+}
+
 function answerNode(r, sec) {
   const box = el("div", "a"); box.append(el("div", "mark"), renderMarkdown(r.answer));
   const after = el("div", "after");
+  for (const c of r.charts || []) { const d = el("div", "chart"); after.append(d); drawChart(d, c); }
   for (const a of r.artifacts || []) {
     const row = el("div", "made"); const t = el("div"); t.append(el("b", null, a.filename), el("small", null, "만든 사람에게만 보입니다"));
     const b = el("button", "solid", "내려받기"); b.type = "button"; b.onclick = () => download(a.file_id, a.filename);

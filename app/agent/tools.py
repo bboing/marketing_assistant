@@ -2,7 +2,7 @@
 import json
 import re
 
-from app import db, storage, websearch
+from app import charts, db, storage, websearch
 from app.auth import User
 from app.calc import engine, sql_guard
 from app.config import settings
@@ -10,6 +10,7 @@ from app.generate import pptx_builder
 from app.search import hybrid
 
 _PERIOD_RE = re.compile(r"^20\d{2}-(0[1-9]|1[0-2])$")
+MAX_CHARTS_PER_RUN = 6
 
 
 def _fn(name, description, properties, required):
@@ -30,9 +31,21 @@ TOOL_SPECS = [
     _fn("run_sql", "표에 대해 SELECT 를 실행한다(DuckDB 문법). 표는 t<번호>, 열 이름은 큰따옴표로 감싼다. "
                    "합계·증감률 등 모든 수치는 반드시 이 도구 결과로만 답한다.",
         {"sql": {"type": "string"}}, ["sql"]),
-    _fn("create_pptx", "보고용 PPT 를 만든다. 수치는 run_sql 결과를 그대로 옮기고, 각 슬라이드 note 에 근거(파일·시트)를 적는다.",
+    _fn("create_chart", "차트를 만든다(막대 bar · 선 line · 원 pie 세 종류만). 값은 직접 적지 않는다 — "
+                        "sql 의 SELECT 결과에서 서버가 채운다. 가로축 항목마다 한 행이 되도록 GROUP BY 로 집계한다. "
+                        "차트는 화면에 자동으로 표시되고, 돌려받은 차트 번호(c1…)로 create_pptx 슬라이드에 넣을 수 있다.",
+        {"type": {"type": "string", "enum": list(charts.CHART_TYPES)},
+         "title": {"type": "string", "description": "차트 제목(기간·단위 포함)"},
+         "sql": {"type": "string", "description": "차트에 쓸 값을 내는 SELECT (run_sql 과 같은 문법)"},
+         "x": {"type": "string", "description": "가로축(원 차트는 조각 이름)으로 쓸 결과 열 이름"},
+         "y": {"type": "array", "items": {"type": "string"},
+               "description": "값으로 쓸 수치 결과 열 이름. 여러 개면 열마다 계열 하나(최대 6)"},
+         "series": {"type": "string", "description": "선택. 계열을 나누는 결과 열(이때 y 는 하나만)"}},
+        ["type", "title", "sql", "x", "y"]),
+    _fn("create_pptx", "보고용 PPT 를 만든다. 수치는 run_sql 결과를 그대로 옮기고, 각 슬라이드 note 에 근거(파일·시트)를 적는다. "
+                       "슬라이드에는 글머리표와 함께 표 또는 차트 중 하나를 넣을 수 있다. 차트는 create_chart 로 먼저 만든 번호를 쓴다.",
         {"spec": {"type": "object", "description": "{title, subtitle?, slides:[{title, bullets?, "
-                                                    "table?:{columns, rows}, note?}]}"}}, ["spec"]),
+                                                    "table?:{columns, rows}, chart?:\"c1\", note?}]}"}}, ["spec"]),
 ]
 
 
@@ -48,6 +61,8 @@ class Toolbox:
         self.user, self.llm = user, llm
         self.sources: list[dict] = []      # 답변 근거(파일·위치)
         self.artifacts: list[dict] = []    # 생성된 파일
+        self.charts: list[dict] = []       # 이번 질의에서 만든 차트(화면 표시용 명세 포함)
+        self._chart_data: dict[str, dict] = {}   # 차트 번호 → {type, title, categories, series} (PPT 삽입용)
         self.max_level = 0                 # 이번 질의에서 읽은 자료의 최고 열람 등급 → 생성 자료가 물려받는다
         self.web_enabled = False           # 이번 질의에서 사용자가 웹 검색을 켰는가
         self.web_queries: list[str] = []   # 밖으로 나간 검색어(전부 기록)
@@ -65,7 +80,8 @@ class Toolbox:
 
     def call(self, name: str, args: dict) -> dict:
         fn = {"search_documents": self.search_documents, "list_tables": self.list_tables,
-              "run_sql": self.run_sql, "create_pptx": self.create_pptx}.get(name)
+              "run_sql": self.run_sql, "create_chart": self.create_chart,
+              "create_pptx": self.create_pptx}.get(name)
         if name == "web_search" and self.web_enabled:
             fn = self.web_search
         if fn is None:
@@ -120,6 +136,28 @@ class Toolbox:
         return {"tables": out[:30], "periods_available": known}
 
     def run_sql(self, sql: str) -> dict:
+        return self._query(sql)
+
+    def create_chart(self, type: str, title: str, sql: str, x: str, y, series: str = "") -> dict:
+        if len(self.charts) >= MAX_CHARTS_PER_RUN:
+            raise ValueError(f"한 번의 질문에서 만들 수 있는 차트는 {MAX_CHARTS_PER_RUN}개까지입니다.")
+        ys = [y] if isinstance(y, str) else list(y or [])
+        if not all(isinstance(c, str) for c in ys):
+            raise ValueError("y 는 열 이름(문자열) 목록이어야 합니다.")
+        result = self._query(sql)                   # run_sql 과 같은 검사·권한·근거 기록을 거친다
+        if result["truncated"]:
+            raise charts.ChartError("SQL 결과가 너무 많습니다. GROUP BY 로 묶거나 상위 항목만 고르세요.")
+        built = charts.build(type, title, result["columns"], result["rows"], x, ys, series or "")
+        cid = f"c{len(self.charts) + 1}"
+        data = built["data"]
+        self.charts.append({"id": cid, "type": type, "title": title, "spec": built["spec"]})
+        self._chart_data[cid] = {"type": type, "title": title, **data}
+        return {"created": {"chart": cid, "type": type, "title": title,
+                            "categories": len(data["categories"]),
+                            "series": [s["name"] for s in data["series"]]},
+                "note": "차트는 화면에 자동으로 표시됩니다. 답변에는 차트에서 읽히는 요점만 적으세요."}
+
+    def _query(self, sql: str) -> dict:
         ids = sql_guard.referenced_tables(sql_guard.check(sql))
         if not ids:
             raise sql_guard.UnsafeSQL("표(t<번호>)를 하나 이상 참조해야 합니다. list_tables 로 확인하세요.")
@@ -154,7 +192,7 @@ class Toolbox:
         if not self.user.workspace_ids:
             raise ValueError("소속 워크스페이스가 없습니다.")
         deck = pptx_builder.DeckSpec.model_validate(spec)
-        data = pptx_builder.build(deck, settings.PPTX_TEMPLATE)
+        data = pptx_builder.build(deck, settings.PPTX_TEMPLATE, charts=self._chart_data)
         blob = storage.save(data, ".pptx")
         filename = f"{deck.title[:60]}.pptx"
         # 생성 자료는 만든 사람에게만 보이고, 읽은 자료 중 가장 높은 열람 등급을 물려받는다 —
